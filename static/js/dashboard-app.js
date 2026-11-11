@@ -766,6 +766,10 @@
 
   async function completeIntervention(item) {
     const photo = h('input', { class: 'form-control', type: 'file', name: 'photo', accept: 'image/*' });
+    const cameraButton = h('button', { type: 'button', class: 'btn btn-outline-primary w-100 mt-2', hidden: true }, icon('camera', 'me-2'), 'Prendre une photo');
+    const photoField = field('Photo après intervention (facultative)', photo);
+    photoField.append(cameraButton);
+    attachCameraButton(cameraButton, photo);
     const done = await formDialog({
       title: 'Clôturer l’intervention',
       tone: 'success',
@@ -773,7 +777,7 @@
       fields: h('div', { class: 'row g-3' },
         h('p', { class: 'col-12 mb-0 text-secondary' }, item.incident_title),
         field('Compte rendu', textarea('comment', { rows: 3, required: true, placeholder: 'Travaux réalisés, pièces remplacées, observations…' })),
-        field('Photo après intervention (facultative)', photo)),
+        photoField),
       onSubmit: async data => api.updateInterventionStatus(item.id, 'completed', data.get('comment'), (await preparePhoto(photo.files[0])) || null),
     });
     if (done) {

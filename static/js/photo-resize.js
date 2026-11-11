@@ -32,22 +32,26 @@ async function preparePhoto(file) {
 
 // Bouton « Prendre une photo » (data-camera-for="id du champ photo") : affiché sur les écrans tactiles,
 // il ouvre directement l'appareil photo et place le cliché dans le champ photo habituel.
-document.addEventListener('DOMContentLoaded', () => {
+// attachCameraButton sert aussi pour les champs photo créés à la volée (fenêtres du tableau de bord).
+function attachCameraButton(button, photoInput) {
   if (!window.matchMedia('(pointer: coarse)').matches || typeof DataTransfer === 'undefined') return;
+  const camera = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+  camera.setAttribute('capture', 'environment');
+  button.after(camera);
+  button.hidden = false;
+  button.addEventListener('click', () => camera.click());
+  camera.addEventListener('change', () => {
+    if (!camera.files[0]) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(camera.files[0]);
+    photoInput.files = transfer.files;
+    camera.value = '';
+    photoInput.dispatchEvent(new Event('change'));
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-camera-for]').forEach(button => {
-    const photoInput = document.getElementById(button.dataset.cameraFor);
-    const camera = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
-    camera.setAttribute('capture', 'environment');
-    button.after(camera);
-    button.hidden = false;
-    button.addEventListener('click', () => camera.click());
-    camera.addEventListener('change', () => {
-      if (!camera.files[0]) return;
-      const transfer = new DataTransfer();
-      transfer.items.add(camera.files[0]);
-      photoInput.files = transfer.files;
-      camera.value = '';
-      photoInput.dispatchEvent(new Event('change'));
-    });
+    attachCameraButton(button, document.getElementById(button.dataset.cameraFor));
   });
 });
