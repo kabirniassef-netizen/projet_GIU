@@ -50,4 +50,6 @@ services:
         sync: false
       - key: CHATBOT_API_KEY
         sync: false
+      - key: CHATBOT_PHOTO_HOSTS
+        sync: false
 

@@ -355,11 +355,15 @@ class PageTests(TestCase):
 
     @override_settings(TYPEBOT_ID='')
     def test_typebot_bubble_hidden_without_configuration(self):
-        self.assertNotContains(self.client.get('/signaler/'), 'typebot-config')
+        response = self.client.get('/signaler/')
+        self.assertContains(response, 'typebot-config')
+        self.assertContains(response, 'class="giu-chatbot-launcher"')
 
     @override_settings(TYPEBOT_ID='giu-signalements', TYPEBOT_API_HOST='')
     def test_typebot_bubble_requires_self_hosted_viewer(self):
-        self.assertNotContains(self.client.get('/signaler/'), 'typebot-config')
+        response = self.client.get('/signaler/')
+        self.assertContains(response, 'typebot-config')
+        self.assertContains(response, 'class="giu-chatbot-launcher"')
 
     @override_settings(TYPEBOT_ID='giu-signalements', TYPEBOT_API_HOST='https://bot.example.org')
     def test_typebot_bubble_shown_on_public_pages(self):
@@ -369,3 +373,4 @@ class PageTests(TestCase):
             self.assertContains(response, '"apiHost": "https://bot.example.org"')
             self.assertContains(response, 'class="giu-chatbot-launcher" aria-expanded="false"')
             self.assertContains(response, 'js/chatbot.js')
+            self.assertContains(response, 'css/chatbot.css')

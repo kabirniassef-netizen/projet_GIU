@@ -56,6 +56,10 @@ elif not DEBUG and (
 # SECURITY WARNING: don't run with debug turned on in production!
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver')
 
+# Hôtes publics autorisés pour les photos envoyées par les intégrations du chatbot.
+# Vide = tout hôte dont l'adresse résolue est publique.
+CHATBOT_PHOTO_HOSTS = env_list('CHATBOT_PHOTO_HOSTS', '')
+
 # Sur le site hébergé, l'accueil ne montre que le signalement et le suivi citoyens.
 CITIZEN_HOME_ONLY = env_bool('CITIZEN_HOME_ONLY', not DEBUG)
 

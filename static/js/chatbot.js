@@ -16,6 +16,7 @@
   const status = document.getElementById('giu-chatbot-status');
   let typebotPromise = null;
   let isOpen = false;
+  const chatbotConfigured = Boolean(config.typebot && config.apiHost);
 
   const setOpen = (open) => {
     isOpen = open;
@@ -26,13 +27,18 @@
   };
 
   const loadTypebot = () => {
+    if (!chatbotConfigured) return Promise.reject(new Error('Typebot is not configured'));
     typebotPromise ??= import(TYPEBOT_SCRIPT).then(({ default: Typebot }) => {
+      const mobile = window.matchMedia('(max-width: 576px)').matches;
       Typebot.initBubble({
         typebot: config.typebot,
         apiHost: config.apiHost,
         theme: {
           button: { isHidden: true },
-          chatWindow: { maxWidth: '400px', maxHeight: '640px' },
+          chatWindow: {
+            maxWidth: mobile ? 'calc(100vw - 24px)' : '400px',
+            maxHeight: mobile ? 'calc(100dvh - 100px - env(safe-area-inset-bottom, 0px))' : '640px',
+          },
         },
         inlineStyle: { '--container-bottom': WINDOW_BOTTOM },
         onOpen: () => setOpen(true),
@@ -45,6 +51,15 @@
   };
 
   const toggle = async () => {
+    if (!chatbotConfigured) {
+      if (window.location.pathname === '/signaler/') {
+        document.getElementById('incidentTitle')?.focus();
+        document.getElementById('publicIncidentForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.location.assign('/signaler/');
+      }
+      return;
+    }
     if (isOpen) {
       (await loadTypebot()).close();
       return;

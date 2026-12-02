@@ -1,3 +1,11 @@
+import ipaddress
+import socket
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+from django.conf import settings
+from django.core.files.base import ContentFile
 from rest_framework import serializers
 from .models import IncidentCategory, Incident, IncidentUpdate
 
@@ -96,6 +104,7 @@ class IncidentManageSerializer(serializers.ModelSerializer):
 
 class IncidentCreateSerializer(serializers.ModelSerializer):
     MAX_PHOTO_SIZE = 5 * 1024 * 1024
+    photo_url = serializers.CharField(write_only=True, required=False, allow_blank=True)
     region = serializers.CharField(max_length=100)
     department = serializers.CharField(max_length=100)
     commune = serializers.CharField(max_length=100)
@@ -105,9 +114,60 @@ class IncidentCreateSerializer(serializers.ModelSerializer):
         model = Incident
         fields = [
             'id', 'tracking_code', 'title', 'description', 'category',
-            'region', 'department', 'commune', 'address', 'photo',
+            'region', 'department', 'commune', 'address', 'photo', 'photo_url',
         ]
         read_only_fields = ['id', 'tracking_code']
+
+    def create(self, validated_data):
+        photo_url = validated_data.pop('photo_url', '').strip()
+        if photo_url:
+            validated_data['photo'] = self._download_chatbot_photo(photo_url)
+        return super().create(validated_data)
+
+    def _download_chatbot_photo(self, photo_url):
+        parsed = urlparse(photo_url)
+        if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
+            raise serializers.ValidationError({
+                'photo_url': 'L’URL de la photo doit être une URL HTTP ou HTTPS valide.',
+            })
+
+        allowed_hosts = getattr(settings, 'CHATBOT_PHOTO_HOSTS', [])
+        if allowed_hosts and parsed.hostname.lower() not in allowed_hosts:
+            raise serializers.ValidationError({
+                'photo_url': 'Cet hôte ne peut pas fournir de photo.',
+            })
+
+        try:
+            addresses = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == 'https' else 80))
+        except socket.gaierror:
+            raise serializers.ValidationError({'photo_url': 'Impossible de joindre l’hôte de la photo.'})
+
+        for address in addresses:
+            ip = ipaddress.ip_address(address[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified:
+                raise serializers.ValidationError({
+                    'photo_url': 'Les adresses locales ou privées ne sont pas autorisées.',
+                })
+
+        request = Request(photo_url, headers={'Accept': 'image/*', 'User-Agent': 'GIU-Chatbot/1.0'})
+        try:
+            with urlopen(request, timeout=10) as response:
+                content_type = response.headers.get_content_type()
+                if not content_type.startswith('image/'):
+                    raise serializers.ValidationError({'photo_url': 'Le fichier fourni n’est pas une image.'})
+                content = response.read(self.MAX_PHOTO_SIZE + 1)
+        except (HTTPError, URLError, TimeoutError, OSError) as error:
+            raise serializers.ValidationError({
+                'photo_url': 'Impossible de télécharger la photo.',
+            }) from error
+
+        if len(content) > self.MAX_PHOTO_SIZE:
+            raise serializers.ValidationError({'photo_url': 'La photo ne doit pas dépasser 5 Mio.'})
+        if not content:
+            raise serializers.ValidationError({'photo_url': 'La photo est vide.'})
+
+        extension = 'jpg' if content_type == 'image/jpeg' else content_type.rsplit('/', 1)[-1].replace('jpeg', 'jpg')
+        return ContentFile(content, name=f'chatbot-photo.{extension}')
 
     def validate_photo(self, photo):
         if photo and photo.size > self.MAX_PHOTO_SIZE:

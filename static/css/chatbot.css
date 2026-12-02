@@ -70,3 +70,23 @@
   .giu-chatbot *, .giu-chatbot { animation: none !important; transition: none !important; }
   .giu-chatbot[data-state="loading"] .giu-chatbot-spinner { animation: giu-chatbot-spin 1.6s linear infinite !important; }
 }
+
+/* Interface mobile : bouton et fenêtre restent dans la zone visible du téléphone. */
+@media (max-width: 576px) {
+  .giu-chatbot {
+    --chat-size: 52px;
+    --chat-offset: 12px;
+  }
+
+  .giu-chatbot-launcher {
+    border-radius: 16px;
+  }
+
+  .giu-chatbot-hint {
+    max-width: calc(100vw - 24px);
+  }
+
+  .giu-chatbot-hint-open {
+    min-height: 44px;
+  }
+}

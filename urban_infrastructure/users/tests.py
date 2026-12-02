@@ -1,10 +1,11 @@
 import os
+import socket
 import subprocess
 import sys
 from datetime import timedelta
 from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -380,6 +381,43 @@ class ProjectBusinessFlowTests(TestCase):
                 incident = Incident.objects.get(pk=response.json()['id'])
                 self.assertTrue(incident.photo)
                 self.assertTrue(incident.photo.name.endswith('.jfif'))
+
+    @override_settings(CHATBOT_PHOTO_HOSTS=['files.example.com'])
+    def test_chatbot_can_report_with_public_photo_url(self):
+        image_bytes = BytesIO()
+        Image.new('RGB', (2, 2), color='blue').save(image_bytes, format='JPEG')
+        category = IncidentCategory.objects.get(name=IncidentCategory.BREAKDOWN)
+
+        response_headers = MagicMock()
+        response_headers.get_content_type.return_value = 'image/jpeg'
+        downloaded = MagicMock()
+        downloaded.headers = response_headers
+        downloaded.read.return_value = image_bytes.getvalue()
+        downloaded.__enter__.return_value = downloaded
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                with patch(
+                    'urban_infrastructure.incidents.serializers.socket.getaddrinfo',
+                    return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))],
+                ), patch(
+                    'urban_infrastructure.incidents.serializers.urlopen',
+                    return_value=downloaded,
+                ):
+                    response = self.client.post('/api/incidents/public/', {
+                        'title': 'Photo envoyée depuis le chatbot',
+                        'description': 'La photo est accessible via une URL publique.',
+                        'category': category.id,
+                        'region': 'Dakar',
+                        'department': 'Dakar',
+                        'commune': 'Dakar',
+                        'photo_url': 'https://files.example.com/chatbot-photo.jpg',
+                    }, HTTP_X_CHATBOT_KEY=getattr(settings, 'CHATBOT_API_KEY', ''))
+
+        self.assertEqual(response.status_code, 201, response.content)
+        incident = Incident.objects.get(pk=response.json()['id'])
+        self.assertTrue(incident.photo)
+        self.assertTrue(incident.photo.name.endswith('.jpg'))
 
     def test_manager_can_update_incident_status_and_public_stats_are_available(self):
         self.client.force_login(self.citizen)

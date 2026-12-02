@@ -1,6 +1,9 @@
-{% load static %}{% if typebot_config %}
+{% load static %}
+{% if typebot_config %}
   {{ typebot_config|json_script:"typebot-config" }}
-  <link rel="preconnect" href="{{ typebot_config.apiHost }}" crossorigin>
+  {% if typebot_config.apiHost %}
+    <link rel="preconnect" href="{{ typebot_config.apiHost }}" crossorigin>
+  {% endif %}
   <link rel="stylesheet" href="{% static 'css/chatbot.css' %}">
   <div class="giu-chatbot" data-state="closed">
     <p class="giu-chatbot-hint" id="giu-chatbot-hint" hidden>

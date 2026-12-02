@@ -41,11 +41,15 @@ la limite anonyme de 20 requêtes par heure.
 Sur Render, renseigner `TYPEBOT_ID`, `TYPEBOT_API_HOST` et `CHATBOT_API_KEY` dans
 *Environment*, puis redéployer.
 
+Sur un téléphone, `TYPEBOT_API_HOST` ne doit jamais être `127.0.0.1` ou
+`localhost` : cette adresse désignerait le téléphone. Utiliser l'URL HTTPS publique
+du viewer, par exemple `https://bot.votre-domaine.sn`.
+
 ## 3. Créer le bot dans l'éditeur
 
 Dans l'éditeur (http://localhost:8080), créer un bot vide, puis les variables :
 `choix`, `liste_categories`, `liste_ids`, `categorie`, `categorie_id`, `titre`, `description`, `region`,
-`departement`, `commune`, `adresse`, `code`, `reponse`.
+`departement`, `commune`, `adresse`, `photo_url`, `code`, `reponse`.
 
 Pour chaque bloc **HTTP request**, ajouter l'en-tête `X-Chatbot-Key` avec la valeur de
 `CHATBOT_API_KEY`. URL de base de l'API :
@@ -72,7 +76,17 @@ Pour chaque bloc **HTTP request**, ajouter l'en-tête `X-Chatbot-Key` avec la va
    liste de départ `liste_categories`, liste cible `liste_ids`.
 4. Questions texte → `titre` (court), `description`, `region`, `departement`, `commune`,
    `adresse` (facultatif).
-5. HTTP request `POST /api/incidents/public/`, corps JSON :
+5. Ajouter un bloc **File upload** nommé `photo_url` :
+   - accepter les images : `image/*` ;
+   - taille maximale : 5 Mio ;
+   - visibilité : Public ou Auto ;
+   - sur téléphone, le sélecteur natif propose généralement l'appareil photo et la
+     galerie selon le navigateur ; Safari/Android peuvent afficher ces options différemment ;
+   - l'interface mobile utilise une fenêtre adaptée à toute la largeur disponible,
+     une hauteur limitée à l'écran visible et des boutons compatibles avec les zones sûres ;
+   - placer ce bloc après la localisation. Le champ reste facultatif : expliquer au
+     citoyen qu'il peut passer cette étape.
+6. HTTP request `POST /api/incidents/public/`, corps JSON :
 
    ```json
    {
@@ -82,16 +96,20 @@ Pour chaque bloc **HTTP request**, ajouter l'en-tête `X-Chatbot-Key` avec la va
      "region": "{{region}}",
      "department": "{{departement}}",
      "commune": "{{commune}}",
-     "address": "{{adresse}}"
+     "address": "{{adresse}}",
+     "photo_url": "{{photo_url}}"
    }
    ```
 
+   L'API télécharge l'image depuis Typebot et l'enregistre comme photo du signalement.
    Enregistrer `data.tracking_code` dans `code`.
-6. Condition : si `code` est vide → « Le signalement n'a pas pu être enregistré, réessayez
+7. Condition : si `code` est vide → « Le signalement n'a pas pu être enregistré, réessayez
    ou utilisez le formulaire /signaler/ ». Sinon → « Merci ! Votre code de suivi est
    **{{code}}**. Conservez-le pour suivre le traitement. »
 
-La photo n'est pas gérée par le bot : renvoyer vers `/signaler/` si le citoyen veut en joindre une.
+Pour restreindre les hôtes autorisés à recevoir la photo, définir
+`CHATBOT_PHOTO_HOSTS=bot.mondomaine.sn,viewer.mondomaine.sn`. Laisser cette variable
+vide autorise les adresses publiques uniquement ; les adresses locales ou privées sont refusées.
 
 ### Branche « Suivre un signalement »
 
